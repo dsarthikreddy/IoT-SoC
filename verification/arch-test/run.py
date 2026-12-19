@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 
-def run(*args, **kwargs):
-    return subprocess.run([str(arg) for arg in args], check=True, timeout=30, **kwargs)
+def run(*args, timeout=30, **kwargs):
+    return subprocess.run([str(arg) for arg in args], check=True, timeout=timeout, **kwargs)
 
 
 root = Path.cwd()
@@ -68,8 +68,12 @@ with (results / "pass-fail.tsv").open("w", newline="") as report:
                 elf, image, words, symbols = prepare(src, folder, log)
                 reference = folder / "spike.signature"
                 run(spike, "--isa=rv32i_zicsr", "-m0x7ffff000:0x101000",
+                    "--instructions=25000", "--log-commits",
                     f"+signature={reference}", "+signature-granularity=4", elf,
-                    stdout=log, stderr=log)
+                    timeout=3, stdout=log, stderr=log)
+                completion = f"mem 0x{symbols['tohost']:08x} 0x00000001"
+                if completion not in (folder / "reference.log").read_text():
+                    raise ValueError("Spike did not reach the tohost completion store")
                 expected = reference.read_text().lower().split()
                 if len(expected) != (symbols["end_signature"] - symbols["begin_signature"]) // 4:
                     raise ValueError("Spike signature size differs from ELF metadata")
