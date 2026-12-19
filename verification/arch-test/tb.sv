@@ -1,13 +1,13 @@
 `timescale 1ns/1ps
 module arch_test #(parameter PIPELINED = 0);
-    localparam BASE = 32'h80000000, WORDS = 65536;
+    localparam BASE = 32'h80000000, WORDS = 2097152;
     reg clk = 0, reset = 1;
     always #5 clk = !clk;
     reg [31:0] mem [0:WORDS-1];
     wire [31:0] pc, addr, wdata;
     wire [3:0] mask;
     wire halted;
-    wire [15:0] fetch_index = pc[17:2], data_index = addr[17:2];
+    wire [20:0] fetch_index = pc[22:2], data_index = addr[22:2];
     wire [31:0] fetch_word = pc >= BASE && pc < BASE + 4*WORDS ? mem[fetch_index] : 32'b0;
     wire [31:0] data_word = addr >= BASE && addr < BASE + 4*WORDS ? mem[data_index] : 32'b0;
     room_rv32i #(.PIPELINED(PIPELINED)) dut(
@@ -24,7 +24,6 @@ module arch_test #(parameter PIPELINED = 0);
             !$value$plusargs("end=%h", end_sig) ||
             !$value$plusargs("tohost=%h", tohost))
             $fatal(1, "Missing architecture test parameters");
-        for (integer i=0; i<WORDS; i=i+1) mem[i] = 0;
         $readmemh(image_path, mem, 0, words-1);
         repeat (2) @(negedge clk);
         dut.fetch_pc = index;

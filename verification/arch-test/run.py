@@ -41,8 +41,8 @@ def prepare(src, folder, log):
     run(compiler + "objcopy", "-O", "binary", elf, raw)
     data = raw.read_bytes()
     data += b"\0" * (-len(data) % 4)
-    if not 0 < len(data) <= 262144:
-        raise ValueError("Test program exceeds simulated memory")
+    if not 0 < len(data) <= 0x800000:
+        raise ValueError(f"Test program exceeds simulated memory: {len(data)} bytes")
     image = folder / "test.mem"
     image.write_text("".join(f"{int.from_bytes(data[i:i+4], 'little'):08x}\n"
                              for i in range(0, len(data), 4)))
@@ -51,7 +51,7 @@ def prepare(src, folder, log):
         fields = line.split()
         if len(fields) == 3:
             symbols[fields[2]] = int(fields[0], 16)
-    if not 0x80000000 <= symbols["begin_signature"] < symbols["end_signature"] <= 0x80040000:
+    if not 0x80000000 <= symbols["begin_signature"] < symbols["end_signature"] <= 0x80800000:
         raise ValueError("Invalid or empty signature region")
     return elf, image, len(data) // 4, symbols
 
@@ -67,10 +67,10 @@ with (results / "pass-fail.tsv").open("w", newline="") as report:
             with (folder / "reference.log").open("w") as log:
                 elf, image, words, symbols = prepare(src, folder, log)
                 reference = folder / "spike.signature"
-                run(spike, "--isa=rv32i_zicsr", "-m0x7ffff000:0x101000",
-                    "--instructions=25000", "--log-commits",
+                run(spike, "--isa=rv32i_zicsr", "-m0x7ffff000:0x801000",
+                    "--instructions=100000", "--log-commits",
                     f"+signature={reference}", "+signature-granularity=4", elf,
-                    timeout=3, stdout=log, stderr=log)
+                    timeout=10, stdout=log, stderr=log)
                 completion = f"mem 0x{symbols['tohost']:08x} 0x00000001"
                 if completion not in (folder / "reference.log").read_text():
                     raise ValueError("Spike did not reach the tohost completion store")
