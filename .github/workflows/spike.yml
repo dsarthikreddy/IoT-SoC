@@ -12,7 +12,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y device-tree-compiler libboost-dev libboost-regex-dev libboost-system-dev iverilog gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: spike-cache
         with:
           path: /tmp/spike-build/spike
@@ -20,11 +20,16 @@ jobs:
       - name: Build official Spike
         if: steps.spike-cache.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 https://github.com/riscv-software-src/riscv-isa-sim.git /tmp/spike-src
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/riscv-software-src/riscv-isa-sim.git /tmp/spike-src
           mkdir /tmp/spike-build
           cd /tmp/spike-build
-          /tmp/spike-src/configure --prefix=/tmp/spike-install
-          make -j2 spike
+          CXXFLAGS=-O0 CFLAGS=-O0 /tmp/spike-src/configure --prefix=/tmp/spike-install
+          make -j4 spike
+      - uses: actions/cache/save@v4
+        if: steps.spike-cache.outputs.cache-hit != 'true'
+        with:
+          path: /tmp/spike-build/spike
+          key: spike-ubuntu24-v1
       - name: Run the separate instruction suite and compare all registers
         shell: bash
         run: |
