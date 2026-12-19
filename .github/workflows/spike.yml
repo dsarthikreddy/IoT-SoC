@@ -76,7 +76,10 @@ jobs:
             grep '^PASS RV32I' "traces/$top.log"
           done
           count=$(grep -c '^TRACE ' traces/tb_cpu_single.log)
-          /tmp/spike-build/spike --isa=rv32i_zicsr -m0x40000000:0x1000,0x80000000:0x100000 --instructions="$((count + 5))" --log-commits traces/program.elf 2> traces/spike.log
+          if ! timeout 20s /tmp/spike-build/spike --isa=rv32i_zicsr -m0x40000000:0x1000,0x7ffff000:0x101000 --instructions="$((count + 5))" --log-commits traces/program.elf 2> traces/spike.log; then
+            tail -20 traces/spike.log
+            exit 1
+          fi
           python3 - <<'PY'
           import re
           from pathlib import Path
